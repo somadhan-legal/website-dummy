@@ -11,7 +11,7 @@
     "check:public-pages": "node scripts/check-public-pages.mjs",
     "check:locks": "node scripts/check-lock-parity.mjs",
     "test:locks": "node --test scripts/check-lock-parity.test.mjs",
-    "test:policies": "node --experimental-strip-types --test scripts/public-policies.test.mjs",
+    "test:policies": "node --experimental-strip-types --test scripts/public-policies.test.mjs scripts/account-deletion.test.mjs",
     "verify": "npm run build && tsc --noEmit && npm run check:locks && npm run test:locks && npm run check:performance && npm run check:public-pages && npm run test:policies"
   },
   "dependencies": {

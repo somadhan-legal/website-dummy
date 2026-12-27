@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useId } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
@@ -35,24 +35,28 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
   const [isSuccess, setIsSuccess] = useState(false);
   const [submitError, setSubmitError] = useState<AccountDeletionError | null>(null);
 
-  // Prevent background scrolling when modal is open
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-      // Reset form when closed
-      setTimeout(() => {
-        setForm(emptyForm);
-        setErrors({});
-        setIsSuccess(false);
-        setSubmitError(null);
-      }, 300);
-    }
+    const element = dialog.current;
+    if (!isOpen || !element) return;
+    const previous = document.body.style.overflow;
+    element.showModal();
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      element.close();
+      document.body.style.overflow = previous;
     };
   }, [isOpen]);
+
+  const focusError = useRef(false);
+  useEffect(() => {
+    if (focusError.current) {
+      focusError.current = false;
+      dialog.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    } else if (isSuccess) {
+      dialog.current?.querySelector<HTMLElement>('h3')?.focus();
+    }
+  }, [isSuccess, errors]);
 
   const normalizedPhone = () => form.phone.trim().replace(/[\s-]/g, '');
 
@@ -62,6 +66,9 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
     const phone = normalizedPhone();
     if (!form.fullName.trim()) {
       newErrors.fullName = bn ? 'নাম আবশ্যক' : 'Name is required';
+    }
+    if (form.fullName.trim().length === 1) {
+      newErrors.fullName = bn ? 'অন্তত দুই অক্ষরের নাম লিখুন' : 'Enter at least two characters';
     }
     if (!email && !phone) {
       newErrors.contact = bn
@@ -74,6 +81,7 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
     if (phone && !/^(\+?880)?0?1[3-9]\d{8}$/.test(phone)) {
       newErrors.phone = bn ? 'সঠিক বাংলাদেশি ফোন নম্বর দিন' : 'Enter a valid Bangladeshi phone number';
     }
+    focusError.current = Object.keys(newErrors).length > 0;
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -137,7 +145,8 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 md:p-12">
+        <dialog ref={dialog} onCancel={onClose} aria-labelledby="account-deletion-title"
+          className="fixed inset-0 m-auto h-dvh max-h-none w-screen max-w-none bg-transparent p-4 backdrop:bg-transparent open:flex items-center justify-center sm:p-6 md:p-12">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -153,9 +162,6 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: "spring", duration: 0.5, bounce: 0.3 }}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="account-deletion-title"
             className="relative max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain bg-white rounded-2xl shadow-2xl"
           >
             {/* Close Button */}
@@ -178,13 +184,13 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
                   >
                     <CheckCircle2 className="w-10 h-10 text-green-600" />
                   </motion.div>
-                  <h3 id="account-deletion-title" className={`font-serif text-2xl text-slate-900 mb-3 ${bn ? 'leading-[1.4]' : ''}`}>
+                  <h3 tabIndex={-1} id="account-deletion-title" className={`font-serif text-2xl text-slate-900 mb-3 ${bn ? 'leading-[1.4]' : ''}`}>
                     {bn ? 'অনুরোধ পেয়েছি' : 'Request received'}
                   </h3>
                   <p className="text-slate-500 text-base mb-8 max-w-sm mx-auto leading-relaxed">
                     {bn
-                      ? 'আমরা আপনার অনুরোধ পেয়েছি। ৭ কার্যদিবসের মধ্যে ইমেইল বা এসএমএসে নিশ্চিত করব।'
-                      : "We got your request. We'll confirm by email or SMS within 7 business days."}
+                      ? 'আপনার অনুরোধটি যাচাইয়ের জন্য পাঠানো হয়েছে। অ্যাকাউন্ট এখনো মুছে ফেলা হয়নি।'
+                      : "Your request is queued for review. Your account has not been deleted."}
                     {' '}
                     <Link to="/privacy" onClick={onClose} className="text-brand-600 underline underline-offset-4">{bn ? 'প্রক্রিয়ার বিস্তারিত জানতে প্রকাশিত গোপনীয়তা নীতি পড়ুন।' : 'Read the published Privacy Policy for process details.'}</Link>
                   </p>
@@ -198,7 +204,7 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
               ) : (
                 <>
                   <div className="mb-6">
-                    <h3 id="account-deletion-title" className={`font-serif text-2xl text-slate-900 mb-2 ${bn ? 'leading-[1.4]' : ''}`}>
+                    <h3 tabIndex={-1} id="account-deletion-title" className={`font-serif text-2xl text-slate-900 mb-2 ${bn ? 'leading-[1.4]' : ''}`}>
                       {bn ? 'অ্যাকাউন্ট মুছে ফেলার অনুরোধ' : 'Account Deletion Request'}
                     </h3>
                     <p className="text-slate-500 text-sm">
@@ -221,7 +227,7 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
                         type="text"
                         autoComplete="name"
                         required
-                        maxLength={120}
+                        maxLength={100}
                         value={form.fullName}
                         onChange={(e) => setField('fullName', e.target.value)}
                         aria-invalid={errors.fullName ? true : undefined}
@@ -362,7 +368,7 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
               )}
             </div>
           </motion.div>
-        </div>
+        </dialog>
       )}
     </AnimatePresence>
   );

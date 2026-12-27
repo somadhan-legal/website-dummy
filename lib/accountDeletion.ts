@@ -42,7 +42,12 @@ export async function submitAccountDeletionRequest(
       cache: 'no-store',
       signal: controller.signal,
     });
-    if (response.ok) return null;
+    if (response.status === 201) {
+      const receipt = await response.json();
+      return receipt?.status === 'PENDING' && typeof receipt.id === 'string' && receipt.id.trim()
+        ? null
+        : 'failed';
+    }
     if (response.status === 429) return 'rate_limited';
     if (response.status === 400 || response.status === 422) return 'invalid';
     return 'failed';
