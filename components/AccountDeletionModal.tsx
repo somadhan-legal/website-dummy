@@ -8,7 +8,7 @@ import {
   ACCOUNT_DELETION_REASON_MAX,
   submitAccountDeletionRequest,
   type AccountDeletionError,
-  type AccountDeletionRole,
+  deletionContact,
 } from '../lib/accountDeletion';
 
 interface AccountDeletionModalProps {
@@ -16,10 +16,7 @@ interface AccountDeletionModalProps {
   onClose: () => void;
 }
 
-type Role = AccountDeletionRole | '';
-type FieldErrors = Partial<Record<'fullName' | 'contact' | 'email' | 'phone', string>>;
-
-const emptyForm = { fullName: '', email: '', phone: '', role: '' as Role, reason: '' };
+const emptyForm = { contact: '', reason: '' };
 const inputBase = 'w-full px-4 py-3 rounded-xl border text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all';
 const inputState = (hasError: boolean) => (hasError ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white');
 
@@ -30,7 +27,7 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
   const fieldId = (name: string) => `${ids}-${name}`;
 
   const [form, setForm] = useState(emptyForm);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [invalidContact, setInvalidContact] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [submitError, setSubmitError] = useState<AccountDeletionError | null>(null);
@@ -48,56 +45,26 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
     };
   }, [isOpen]);
 
-  const focusError = useRef(false);
   useEffect(() => {
-    if (focusError.current) {
-      focusError.current = false;
-      dialog.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-    } else if (isSuccess) {
+    if (isSuccess) {
       dialog.current?.querySelector<HTMLElement>('h3')?.focus();
     }
-  }, [isSuccess, errors]);
-
-  const normalizedPhone = () => form.phone.trim().replace(/[\s-]/g, '');
-
-  const validateForm = () => {
-    const newErrors: FieldErrors = {};
-    const email = form.email.trim();
-    const phone = normalizedPhone();
-    if (!form.fullName.trim()) {
-      newErrors.fullName = bn ? 'নাম আবশ্যক' : 'Name is required';
-    }
-    if (form.fullName.trim().length === 1) {
-      newErrors.fullName = bn ? 'অন্তত দুই অক্ষরের নাম লিখুন' : 'Enter at least two characters';
-    }
-    if (!email && !phone) {
-      newErrors.contact = bn
-        ? 'অ্যাকাউন্টে ব্যবহৃত ইমেইল বা ফোন নম্বর, অন্তত একটি দিন'
-        : 'Enter the email or phone number on your account (at least one)';
-    }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      newErrors.email = bn ? 'সঠিক ইমেইল ঠিকানা দিন' : 'Enter a valid email address';
-    }
-    if (phone && !/^(\+?880)?0?1[3-9]\d{8}$/.test(phone)) {
-      newErrors.phone = bn ? 'সঠিক বাংলাদেশি ফোন নম্বর দিন' : 'Enter a valid Bangladeshi phone number';
-    }
-    focusError.current = Object.keys(newErrors).length > 0;
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
+  }, [isSuccess]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting || !validateForm()) return;
-
+    if (isSubmitting) return;
+    const contact = deletionContact(form.contact);
+    if (!contact) {
+      setInvalidContact(true);
+      dialog.current?.querySelector('input')?.focus();
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError(null);
 
     const error = await submitAccountDeletionRequest({
-      fullName: form.fullName.trim(),
-      email: form.email.trim() || undefined,
-      phone: normalizedPhone() || undefined,
-      role: form.role || undefined,
+      ...contact,
       reason: form.reason.trim() || undefined,
     });
 
@@ -115,32 +82,6 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
     : submitError === 'invalid'
       ? (bn ? 'কিছু তথ্য গ্রহণ করা যায়নি। তথ্যগুলো যাচাই করে আবার চেষ্টা করুন, অথবা' : 'Some details could not be accepted. Please check them and try again, or')
       : (bn ? 'আপনার অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন, অথবা' : 'We could not send your request. Please try again, or');
-
-  const setField = (name: keyof typeof emptyForm, value: string) => {
-    setForm(f => ({ ...f, [name]: value }));
-    setErrors(prev => {
-      const next = { ...prev };
-      if (name === 'fullName') delete next.fullName;
-      if (name === 'email') { delete next.email; delete next.contact; }
-      if (name === 'phone') { delete next.phone; delete next.contact; }
-      return next;
-    });
-  };
-
-  const fieldError = (name: keyof FieldErrors) => errors[name] ? (
-    <p id={fieldId(`${name}-error`)} className="flex items-center gap-1 text-red-500 text-xs mt-1">
-      <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" /> {errors[name]}
-    </p>
-  ) : null;
-
-  const describedBy = (...names: (keyof FieldErrors)[]) =>
-    names.filter(n => errors[n]).map(n => fieldId(`${n}-error`)).join(' ') || undefined;
-
-  const roles: { value: AccountDeletionRole; en: string; bn: string }[] = [
-    { value: 'CLIENT', en: 'Client', bn: 'ক্লায়েন্ট' },
-    { value: 'LAWYER', en: 'Lawyer', bn: 'আইনজীবী' },
-    { value: 'UNKNOWN', en: 'Not sure', bn: 'নিশ্চিত নই' },
-  ];
 
   return (
     <AnimatePresence>
@@ -217,99 +158,29 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
                   </div>
 
                   <form onSubmit={handleSubmit} noValidate className="space-y-4">
-                    {/* Full Name */}
                     <div>
-                      <label htmlFor={fieldId('fullName')} className="block text-sm font-medium text-slate-700 mb-1.5">
-                        {bn ? 'পুরো নাম' : 'Full Name'} <span className="text-red-500" aria-hidden="true">*</span>
+                      <label htmlFor={fieldId('contact')} className="block text-sm font-medium text-slate-700 mb-1.5">
+                        {bn ? 'অ্যাকাউন্টের ইমেইল বা ফোন নম্বর' : 'Registered email or phone number'}
+                        <span className="text-red-500" aria-hidden="true"> *</span>
                       </label>
                       <input
-                        id={fieldId('fullName')}
-                        type="text"
-                        autoComplete="name"
-                        required
-                        maxLength={100}
-                        value={form.fullName}
-                        onChange={(e) => setField('fullName', e.target.value)}
-                        aria-invalid={errors.fullName ? true : undefined}
-                        aria-describedby={describedBy('fullName')}
-                        placeholder={bn ? 'আপনার পুরো নাম' : 'Your full name'}
-                        className={`${inputBase} ${inputState(!!errors.fullName)}`}
+                        id={fieldId('contact')} type="text" required maxLength={254}
+                        autoComplete="username" autoCapitalize="none" spellCheck={false}
+                        value={form.contact}
+                        onChange={e => {
+                          setForm({ ...form, contact: e.target.value });
+                          setInvalidContact(false);
+                        }}
+                        aria-invalid={invalidContact}
+                        aria-describedby={invalidContact ? fieldId('contact-error') : undefined}
+                        className={`${inputBase} ${inputState(invalidContact)}`}
                       />
-                      {fieldError('fullName')}
+                      {invalidContact && (
+                        <p id={fieldId('contact-error')} role="alert" className="text-red-500 text-xs mt-1">
+                          {bn ? 'সঠিক ইমেইল বা বাংলাদেশি মোবাইল নম্বর দিন।' : 'Enter a valid email or Bangladeshi mobile number.'}
+                        </p>
+                      )}
                     </div>
-
-                    {/* Email or phone: at least one */}
-                    <div className="space-y-3">
-                      <p id={fieldId('contact-hint')} className="text-xs text-slate-500">
-                        {bn
-                          ? 'অ্যাকাউন্টে ব্যবহৃত ইমেইল বা ফোন নম্বর দিন (অন্তত একটি)। এখানেই আমরা নিশ্চিতকরণ পাঠাব।'
-                          : 'Enter the email or phone number on your account (at least one). We will confirm there.'}
-                      </p>
-                      <div>
-                        <label htmlFor={fieldId('email')} className="block text-sm font-medium text-slate-700 mb-1.5">
-                          {bn ? 'ইমেইল' : 'Email'}
-                        </label>
-                        <input
-                          id={fieldId('email')}
-                          type="email"
-                          inputMode="email"
-                          autoComplete="email"
-                          maxLength={254}
-                          value={form.email}
-                          onChange={(e) => setField('email', e.target.value)}
-                          aria-invalid={errors.email || errors.contact ? true : undefined}
-                          aria-describedby={[fieldId('contact-hint'), describedBy('email', 'contact')].filter(Boolean).join(' ')}
-                          placeholder="you@example.com"
-                          className={`${inputBase} ${inputState(!!(errors.email || errors.contact))}`}
-                        />
-                        {fieldError('email')}
-                      </div>
-                      <div>
-                        <label htmlFor={fieldId('phone')} className="block text-sm font-medium text-slate-700 mb-1.5">
-                          {bn ? 'ফোন নম্বর' : 'Phone Number'}
-                        </label>
-                        <input
-                          id={fieldId('phone')}
-                          type="tel"
-                          inputMode="tel"
-                          autoComplete="tel"
-                          maxLength={20}
-                          value={form.phone}
-                          onChange={(e) => setField('phone', e.target.value)}
-                          aria-invalid={errors.phone || errors.contact ? true : undefined}
-                          aria-describedby={[fieldId('contact-hint'), describedBy('phone', 'contact')].filter(Boolean).join(' ')}
-                          placeholder={bn ? '+৮৮০ ১XXX-XXXXXX' : '+880 1XXX-XXXXXX'}
-                          className={`${inputBase} ${inputState(!!(errors.phone || errors.contact))}`}
-                        />
-                        {fieldError('phone')}
-                      </div>
-                      {fieldError('contact')}
-                    </div>
-
-                    {/* Role (optional) */}
-                    <fieldset>
-                      <legend className="block text-sm font-medium text-slate-700 mb-1.5">
-                        {bn ? 'আপনি সমাধান ব্যবহার করেন (ঐচ্ছিক)' : 'You use Somadhan as (optional)'}
-                      </legend>
-                      <div className="grid grid-cols-3 gap-2">
-                        {roles.map(role => (
-                          <label
-                            key={role.value}
-                            className={`flex cursor-pointer items-center justify-center rounded-xl border px-2 py-2.5 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-brand-500/30 ${form.role === role.value ? 'border-brand-500 bg-brand-50 text-brand-700 font-medium' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'}`}
-                          >
-                            <input
-                              type="radio"
-                              name={fieldId('role')}
-                              value={role.value}
-                              checked={form.role === role.value}
-                              onChange={() => setField('role', role.value)}
-                              className="sr-only"
-                            />
-                            {bn ? role.bn : role.en}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
 
                     {/* Reason (Optional) */}
                     <div>
@@ -320,7 +191,7 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
                         id={fieldId('reason')}
                         value={form.reason}
                         maxLength={ACCOUNT_DELETION_REASON_MAX}
-                        onChange={(e) => setField('reason', e.target.value)}
+                        onChange={(e) => setForm({ ...form, reason: e.target.value })}
                         placeholder={bn ? 'অ্যাকাউন্ট মুছে ফেলার কারণ (ঐচ্ছিক)' : 'Reason for account deletion (optional)'}
                         rows={2}
                         className={`${inputBase} ${inputState(false)} resize-none`}
@@ -333,7 +204,7 @@ const AccountDeletionModal: React.FC<AccountDeletionModalProps> = ({ isOpen, onC
                         <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" aria-hidden="true" />
                         <p className="text-red-600 text-sm">
                           {submitErrorText}{' '}
-                          {bn ? 'আপনার নাম ও অ্যাকাউন্টের ইমেইল বা ফোন নম্বরসহ ' : 'email your name and the email or phone number on your account to '}
+                          {bn ? 'অ্যাকাউন্টের ইমেইল বা ফোন নম্বরসহ ' : 'send the email or phone number on your account to '}
                           <a href={`mailto:${companyInfo.privacyEmail}`} className="font-medium underline underline-offset-4">{companyInfo.privacyEmail}</a>
                           {bn ? ' ঠিকানায় ইমেইল করুন।' : '.'}
                         </p>
