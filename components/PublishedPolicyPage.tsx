@@ -96,6 +96,14 @@ export default function PublishedPolicyPage({ slug }: { slug: PolicySlug }) {
     return () => { window.removeEventListener('scroll', onScroll); if (frame !== undefined) cancelAnimationFrame(frame); };
   }, [published?.body]);
 
+  const closeDeletion = () => {
+    setDeletionOpen(false);
+    if (!deletionRequested) return;
+    // Allow the same deep link to open the dialog again in this tab.
+    const search = new URLSearchParams(location.search);
+    search.delete('request');
+    navigate({ pathname: location.pathname, search: search.toString(), hash: location.hash }, { replace: true, preventScrollReset: true });
+  };
   const toggleLanguage = () => {
     const next = bn ? 'en' : 'bn';
     setLanguage(next);
@@ -168,7 +176,7 @@ export default function PublishedPolicyPage({ slug }: { slug: PolicySlug }) {
           </main>
         </div>
       </div>
-      <Suspense fallback={null}>{deletionOpen && <AccountDeletionModal isOpen onClose={() => setDeletionOpen(false)} />}</Suspense>
+      <Suspense fallback={null}>{deletionOpen && <AccountDeletionModal isOpen onClose={closeDeletion} />}</Suspense>
     </div>
   );
 }
