@@ -7,6 +7,12 @@
       "schedule": "0 6 * * *"
     }
   ],
+  "rewrites": [
+    {
+      "source": "/lawyer-profile/:id",
+      "destination": "/lawyer-profile"
+    }
+  ],
   "redirects": [
     {
       "source": "/(.*)",

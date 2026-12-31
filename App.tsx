@@ -22,6 +22,7 @@ const PrivacyPolicyPage = lazy(() => import('./components/PrivacyPolicyPage'));
 const AboutPage = lazy(() => import('./components/AboutPage'));
 const FAQPage = lazy(() => import('./components/FAQPage'));
 const PaymentResultPage = lazy(() => import('./components/PaymentResultPage'));
+const LawyerProfilePage = lazy(() => import('./components/LawyerProfilePage'));
 
 // Minimal loading placeholder
 const SectionLoader = () => <div className="py-20 bg-white" />;
@@ -136,6 +137,14 @@ const App: React.FC = () => {
         <Route path="/payment/result" element={
           <Suspense fallback={<SectionLoader />}>
             <PaymentResultPage />
+          </Suspense>
+        } />
+        <Route path="/lawyer-profile/:id?" element={
+          <Suspense fallback={<SectionLoader />}>
+            <LawyerProfilePage />
+            <DeferredSection id="footer" mobileHeight={1500} desktopHeight={850}>
+              <Footer />
+            </DeferredSection>
           </Suspense>
         } />
         <Route path="/privacy" element={
