@@ -77,7 +77,7 @@ console.log('Wrote /payment/result shell');
 
 // Lawyer profiles are loaded in the browser by id, so every profile URL shares one empty shell
 // (see "rewrites" in vercel.json). Remove the homepage canonical and schema; the page sets its own canonical.
-const lawyerDescription = 'See this lawyer\'s experience, services, and consultation fees on Somadhan.';
+const lawyerDescription = 'See this lawyer\'s experience and services on Somadhan.';
 const lawyerShell = template
   .replace(/<title>[^<]*<\/title>/, '<title>Lawyer Profile | Somadhan</title>')
   .replace(/(<meta (?:property="og:title"|name="twitter:title")\s+content=")[^"]*(")/g, '$1Lawyer Profile | Somadhan$2')
