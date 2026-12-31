@@ -74,3 +74,18 @@ const paymentShell = template
 await mkdir(path.join(root, 'dist/payment'), { recursive: true });
 await writeFile(path.join(root, 'dist/payment/result.html'), paymentShell);
 console.log('Wrote /payment/result shell');
+
+// Lawyer profiles are loaded in the browser by id, so every profile URL shares one empty shell
+// (see "rewrites" in vercel.json). Remove the homepage canonical and schema; the page sets its own canonical.
+const lawyerDescription = 'See this lawyer\'s experience, services, and consultation fees on Somadhan.';
+const lawyerShell = template
+  .replace(/<title>[^<]*<\/title>/, '<title>Lawyer Profile | Somadhan</title>')
+  .replace(/(<meta (?:property="og:title"|name="twitter:title")\s+content=")[^"]*(")/g, '$1Lawyer Profile | Somadhan$2')
+  .replace(/(<meta (?:name="description"|property="og:description"|name="twitter:description")\s+content=")[^"]*(")/g, `$1${lawyerDescription}$2`)
+  .replace(/\s*<link rel="canonical"[^>]*>/, '')
+  .replace(/\s*<link rel="alternate" hreflang=[^>]*>/g, '')
+  .replace(/\s*<meta (?:property="og:url"|name="twitter:url")[^>]*>/g, '')
+  .replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/, '')
+  .replace(/\s*<link rel="preload"[^>]*hero-crowd[^>]*>/g, '');
+await writeFile(path.join(root, 'dist/lawyer-profile.html'), lawyerShell);
+console.log('Wrote /lawyer-profile shell');
