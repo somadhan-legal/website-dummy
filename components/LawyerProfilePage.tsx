@@ -7,7 +7,7 @@ import { useLawyerProfile } from '../hooks/useLawyerProfile';
 import { useDocumentMeta } from '../lib/useDocumentMeta';
 import { initializeAnalytics, trackCTAClick } from '../lib/analytics';
 import { companyInfo } from '../lib/companyInfo';
-import type { LawyerExperience, LawyerPackage, LawyerProfile } from '../lib/lawyerProfile';
+import type { LawyerExperience, LawyerProfile } from '../lib/lawyerProfile';
 import Navbar from './Navbar';
 
 const PLAY_STORE_URL = `${companyInfo.androidAppUrl}&hl=en`;
@@ -15,10 +15,6 @@ const VISIBLE_DISCIPLINES = 10;
 
 function formatNumber(value: number, bn: boolean) {
   return new Intl.NumberFormat(bn ? 'bn-BD' : 'en-US', { maximumFractionDigits: 2 }).format(value);
-}
-
-function formatMoney(value: string | number, bn: boolean) {
-  return `৳${formatNumber(Number(value), bn)}`;
 }
 
 function formatMonth(value: string, bn: boolean) {
@@ -30,12 +26,6 @@ function getExperiencePeriod(item: LawyerExperience, bn: boolean) {
   let end = item.endDate ? formatMonth(item.endDate, bn) : '';
   if (item.isCurrent) end = bn ? 'বর্তমান' : 'Present';
   return [start, end].filter(Boolean).join(' – ');
-}
-
-// Empty when the fee is decided by discussion, so no price is shown.
-function getPackagePrice(item: LawyerPackage, bn: boolean) {
-  if (item.price === null || item.pricingType === 'discussion') return '';
-  return formatMoney(item.price, bn);
 }
 
 function getInitials(name: string) {
@@ -100,10 +90,6 @@ const LawyerDetails: React.FC<{ lawyer: LawyerProfile; bn: boolean }> = ({ lawye
     });
   }
 
-  const fees: { label: string; value: string }[] = [];
-  if (lawyer.openingSessionFee) fees.push({ label: bn ? `প্রথম ${formatNumber(lawyer.openingSessionMinutes, bn)} মিনিট` : `First ${lawyer.openingSessionMinutes} minutes`, value: formatMoney(lawyer.openingSessionFee, bn) });
-  if (lawyer.additionalMinuteRate) fees.push({ label: bn ? 'প্রতি অতিরিক্ত মিনিট' : 'Each additional minute', value: formatMoney(lawyer.additionalMinuteRate, bn) });
-
   return (
     <>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
@@ -165,10 +151,7 @@ const LawyerDetails: React.FC<{ lawyer: LawyerProfile; bn: boolean }> = ({ lawye
               <ul className="divide-y divide-slate-100">
                 {lawyer.packages.map((item) => (
                   <li key={item.id} className="py-5 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <h3 className="font-semibold text-slate-900">{item.title}</h3>
-                      {getPackagePrice(item, bn) && <p className="text-sm font-semibold text-brand-500">{getPackagePrice(item, bn)}</p>}
-                    </div>
+                    <h3 className="font-semibold text-slate-900">{item.title}</h3>
                     {item.description && <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{item.description}</p>}
                     {Boolean(item.estimatedDeliveryDays) && <p className="mt-1.5 text-sm text-slate-600">{bn ? `আনুমানিক সময়: ${formatNumber(item.estimatedDeliveryDays!, bn)} দিন` : `Estimated time: ${item.estimatedDeliveryDays} ${item.estimatedDeliveryDays === 1 ? 'day' : 'days'}`}</p>}
                     {Boolean(item.serviceDetails?.length) && (
@@ -235,19 +218,8 @@ const LawyerDetails: React.FC<{ lawyer: LawyerProfile; bn: boolean }> = ({ lawye
 
         <aside className="space-y-5 lg:sticky lg:top-24">
           <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
-            <h2 className="text-sm font-medium text-slate-600">{bn ? 'পরামর্শ ফি শুরু' : 'Consultation from'}</h2>
-            <p className="mt-1 text-3xl font-semibold text-slate-900">{lawyer.consultationStartingPrice ? formatMoney(lawyer.consultationStartingPrice, bn) : (bn ? 'অ্যাপে দেখুন' : 'See in app')}</p>
-            {fees.length > 0 && (
-              <dl className="mt-5 space-y-2.5 border-t border-slate-100 pt-5 text-sm">
-                {fees.map((fee) => (
-                  <div key={fee.label} className="flex justify-between gap-4">
-                    <dt className="text-slate-600">{fee.label}</dt>
-                    <dd className="font-semibold text-slate-900">{fee.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            <div className="mt-6 hidden lg:block"><ContactButton lawyer={lawyer} bn={bn} location="lawyer_profile_sidebar" /></div>
+            <h2 className="text-lg font-semibold text-slate-900">{bn ? 'আইনজীবীর সঙ্গে কথা বলুন' : 'Talk to this lawyer'}</h2>
+            <div className="mt-4 hidden lg:block"><ContactButton lawyer={lawyer} bn={bn} location="lawyer_profile_sidebar" /></div>
             <p className="mt-4 text-sm leading-relaxed text-slate-600">{bn ? 'কল ও বুকিং সমাধান অ্যাপে হয়।' : 'Calls and bookings take place in the Somadhan app.'}</p>
           </section>
 
@@ -286,7 +258,7 @@ const LawyerProfilePage: React.FC = () => {
 
   useDocumentMeta({
     title: `${name} | ${bn ? 'সমাধান' : 'Somadhan'}`,
-    description: bn ? `সমাধানে ${name}: অভিজ্ঞতা, সেবা ও পরামর্শ ফি দেখুন।` : `${name} on Somadhan: see experience, services, and consultation fees.`,
+    description: bn ? `সমাধানে ${name}: অভিজ্ঞতা ও সেবা দেখুন।` : `${name} on Somadhan: see experience and services.`,
     canonical: `https://somadhan.com/lawyer-profile/${encodeURIComponent(id)}`,
   });
 

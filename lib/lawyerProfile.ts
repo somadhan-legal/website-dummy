@@ -26,8 +26,6 @@ export interface LawyerPackage {
   id: string;
   title: string;
   description: string | null;
-  price: string | number | null;
-  pricingType: string | null;
   estimatedDeliveryDays: number | null;
   serviceDetails: { text: string }[] | null;
 }
@@ -40,8 +38,8 @@ export interface LawyerReview {
   reviewer: { fullName: string | null } | null;
 }
 
-// Only the fields the page shows. The API also returns the lawyer's phone and email;
-// they are left out on purpose, because clients contact lawyers through the app.
+// Only the fields the page shows. The API also returns fees, phone and email; they are
+// left out on purpose, because clients see fees and contact lawyers in the app.
 export interface LawyerProfile {
   id: string;
   lawyerCode: string | null;
@@ -49,10 +47,6 @@ export interface LawyerProfile {
   profileImage: string | null;
   jobTitle: string | null;
   organization: string | null;
-  openingSessionMinutes: number;
-  openingSessionFee: string | null;
-  additionalMinuteRate: string | null;
-  consultationStartingPrice: string | null;
   yearsOfExperience: number | null;
   totalSessions: number | null;
   totalReviews: number | null;
